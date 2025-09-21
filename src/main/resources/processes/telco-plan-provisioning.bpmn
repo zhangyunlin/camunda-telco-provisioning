@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  id="Definitions_1"
+                  targetNamespace="http://example.com/bpmn">
+  <bpmn:process id="telco-plan-provisioning" name="Telco New Plan Provisioning" isExecutable="true">
+    <bpmn:startEvent id="start" name="Order Received" xmlns:camunda="http://camunda.org/schema/1.0/bpmn"><bpmn:extensionElements><camunda:executionListener event="start" delegateExpression="#{processLoggingListener}"/></bpmn:extensionElements>
+      <bpmn:outgoing>flow_start_check</bpmn:outgoing>
+    </bpmn:startEvent>
+
+    <bpmn:serviceTask id="checkEligibility" name="Check Eligibility" camunda:delegateExpression="#{checkEligibilityDelegate}" xmlns:camunda="http://camunda.org/schema/1.0/bpmn">
+      <bpmn:incoming>flow_start_check</bpmn:incoming>
+      <bpmn:outgoing>flow_check_gateway</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:exclusiveGateway id="eligibilityGateway" name="Eligible?">
+      <bpmn:incoming>flow_check_gateway</bpmn:incoming>
+      <bpmn:outgoing>flow_yes_charge</bpmn:outgoing>
+      <bpmn:outgoing>flow_no_end</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:serviceTask id="chargePayment" name="Charge Payment" camunda:delegateExpression="#{chargePaymentDelegate}" xmlns:camunda="http://camunda.org/schema/1.0/bpmn">
+      <bpmn:incoming>flow_yes_charge</bpmn:incoming>
+      <bpmn:outgoing>flow_charge_activate</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="activateSim" name="Activate SIM" camunda:delegateExpression="#{activateSimDelegate}" xmlns:camunda="http://camunda.org/schema/1.0/bpmn">
+      <bpmn:incoming>flow_charge_activate</bpmn:incoming>
+      <bpmn:outgoing>flow_activate_notify</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:serviceTask id="sendNotification" name="Send Notification" camunda:delegateExpression="#{sendNotificationDelegate}" xmlns:camunda="http://camunda.org/schema/1.0/bpmn">
+      <bpmn:incoming>flow_activate_notify</bpmn:incoming>
+      <bpmn:outgoing>flow_notify_end</bpmn:outgoing>
+    </bpmn:serviceTask>
+
+    <bpmn:endEvent id="end" name="Provisioned" xmlns:camunda="http://camunda.org/schema/1.0/bpmn"><bpmn:extensionElements><camunda:executionListener event="end" delegateExpression="#{processLoggingListener}"/></bpmn:extensionElements>
+      <bpmn:incoming>flow_notify_end</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <bpmn:sequenceFlow id="flow_start_check" sourceRef="start" targetRef="checkEligibility"/>
+    <bpmn:sequenceFlow id="flow_check_gateway" sourceRef="checkEligibility" targetRef="eligibilityGateway"/>
+    <bpmn:sequenceFlow id="flow_yes_charge" sourceRef="eligibilityGateway" targetRef="chargePayment">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${eligible == true}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_no_end" sourceRef="eligibilityGateway" targetRef="end">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">${eligible == false}</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="flow_charge_activate" sourceRef="chargePayment" targetRef="activateSim"/>
+    <bpmn:sequenceFlow id="flow_activate_notify" sourceRef="activateSim" targetRef="sendNotification"/>
+    <bpmn:sequenceFlow id="flow_notify_end" sourceRef="sendNotification" targetRef="end"/>
+  </bpmn:process>
+
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="telco-plan-provisioning"/>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
